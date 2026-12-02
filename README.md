@@ -14,9 +14,10 @@ Best viewed at 1440×900 or larger.
 ## How to use
 
 1. **① Which ban hurts?** Every possible ban (1,333 single items + 29 tag groups), ranked.
-   Tabs: *Hurts most*, *Looks scary, isn't*, *No backup*, *Only together*. Each bar is split at a baseline:
-   lost items grow left, surviving items grow right. Hover a row to preview, click to apply, Shift+click to add it
-   to the current ban.
+   Tabs: *Hurts most* (374), *Looks scary, isn't* (748), *No backup* (68), *Only together* (29) and *All bans* (1,362).
+   Every row of every tab can be reached by scrolling (no top-N limit); the line under the list shows which rows
+   you are looking at and how many remain. Search is optional. Each bar is split at a baseline: lost items grow
+   left, surviving items grow right. Hover a row to preview, click to apply, Shift+click to add it to the ban.
 2. **② What breaks?** One square = one item. Three views of the same squares (they move, never disappear):
    *Spread from the ban* (default; column = recipe steps away from the ban, grouped by outcome, with a line where
    losses stop), *All items by craft step*, and *Damage if banned alone*. Losses are solid, survivors hollow
