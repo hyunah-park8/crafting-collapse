@@ -102,3 +102,4 @@ main { display: grid; grid-template-columns: 360px minmax(560px, 1fr) 400px; gap
 .cell.fade { opacity: 0.12; }
 .rankhead .rh2 { display: flex; }
 .rankhead .rh2 span:first-child { text-align: right; padding-right: 3px; box-sizing: border-box; }
+.tabnote .cnt { display: block; margin-top: 2px; color: var(--ink); }
