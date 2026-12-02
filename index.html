@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crafting Collapse</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand">
+    <h1>Crafting Collapse</h1>
+    <p class="sub">What breaks when a Minecraft item is banned — and what quietly survives?
+      <span class="meta" id="meta"></span></p>
+  </div>
+  <div class="banbox">
+    <div class="banrow">
+      <span class="lbl">Current ban</span>
+      <span id="banchips"></span>
+      <button id="undo" class="hbtn" title="Undo the last ban change (Ctrl+Z)">↶ Undo</button>
+      <button id="reset" class="hbtn" title="Back to the default scenario">Reset</button>
+      <span class="hint">Pick a ban in <b>①</b> · <kbd>Shift</kbd>+click to combine bans</span>
+    </div>
+    <div id="summary"></div>
+  </div>
+</header>
+<div id="guide">
+  <span class="g0"><b>Goal:</b> find which bans really break crafting, and why. Linked ≠ lost.</span>
+  <span class="g1"><b>①</b> pick a ban (hover = preview)</span><span class="ga">→</span>
+  <span class="g1"><b>②</b> see what breaks</span><span class="ga">→</span>
+  <span class="g1"><b>③</b> click a square: why?</span>
+  <span class="g2" id="nowshowing"></span>
+</div>
+
+<main>
+  <section id="p1" class="panel">
+    <div class="ptitle"><span class="num">①</span><div><h2>Which ban hurts?</h2><p>Every possible ban, ranked. Hover to preview, click to apply.</p></div></div>
+    <div class="tabs" id="tabs"></div>
+    <div class="tabnote" id="tabnote"></div>
+    <input id="search" type="search" placeholder="Search an item or #tag…" autocomplete="off">
+    <div class="rankhead"><span>ban</span><span class="rh2"><span>← lost</span><span>survived →</span></span><span>lost / linked</span></div>
+    <div id="ranking" class="scroll"></div>
+  </section>
+
+  <section id="p2" class="panel big">
+    <div class="ptitle"><span class="num">②</span><div><h2>What breaks?</h2><p id="p2sub">One square = one item.</p></div></div>
+    <div class="toolbar">
+      <div class="seg" id="colormode"></div>
+      <div id="legend"></div>
+    </div>
+    <div id="previewnote"></div>
+    <div id="atlaswrap"><svg id="atlas"></svg></div>
+  </section>
+
+  <section id="p3" class="panel">
+    <div class="ptitle"><span class="num">③</span><div><h2>Why did it break — or survive?</h2><p>One item, recipe by recipe. Click any square in ② to inspect it.</p></div></div>
+    <div id="why" class="scroll"></div>
+  </section>
+</main>
+<div id="tip"></div>
+
+<script src="lib/d3.v7.9.0.min.js"></script>
+<script src="data/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
