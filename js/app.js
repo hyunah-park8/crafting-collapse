@@ -50,7 +50,7 @@
       rest: n => `The other ${fmt(scen.length - n)} bans have no items depending on them.` },
     { id: "nobackup", name: "No<br>backup", note: "Every linked item is lost (bar lies entirely left of the line): <b>single points of failure</b>, no recipe or substitute helps.",
       rows: () => scen.filter(d => d.lost >= 3 && d.lost === d.linked).sort((a, b) => b.lost - a.lost),
-      rest: () => "Bans with fewer than 3 linked items are left out." },
+      rest: () => "Bans with fewer than 3 linked items, or with at least one linked item surviving, are left out." },
     { id: "together", name: "Only<br>together", note: "Tag groups banned at once. <span style='color:#6a3d9a'><b>Purple</b></span> = items lost <b>only</b> when the whole group is banned, not by any single member.",
       rows: () => scen.filter(d => d.group).sort((a, b) => b.onlyTogether - a.onlyTogether || b.lost - a.lost),
       rest: () => "These are all tag groups with distinct members." },
@@ -283,7 +283,7 @@
   const STEPNAME = ["step 0 · raw", "step 1", "step 2", "step 3", "step 4"];
   const stepLabel = (s, n) => s === 4 ? `step 4 · ${n}` : `${STEPNAME[s]} (${n})`;
   const MODES = [
-    { id: "spread", t: "Spread from the ban", sub: "How far does the ban reach? Column = steps away from the ban in the recipe graph; one square = one item." },
+    { id: "spread", t: "Spread from the ban", sub: "How far does the ban reach? Column = shortest dependency distance from the ban (potential dependency steps, not the loss path itself); one square = one item." },
     { id: "step", t: "All items by craft step", sub: "All 1,333 items by craft step and category, coloured by the current ban. One square = one item." },
     { id: "damage", t: "Damage if banned alone", sub: "All 1,333 items: darker = more items lost if that item alone were banned. Use it to find candidates." },
   ];
@@ -359,7 +359,7 @@
     }
     const { cs, cpr } = best, pos = new Array(N).fill(null), labels = [];
     labels.push({ x: 0, y: 11, t: "ban", b: true });
-    labels.push({ x: colW + gap, y: 11, t: "distance from the ban (recipe steps) →", b: true });
+    labels.push({ x: colW + gap, y: 11, t: "Shortest dependency distance from the ban (steps) →", b: true });
     cols.forEach(c => {
       const x0 = c.d * (colW + gap);
       labels.push({ x: x0, y: 27, t: c.d === 0 ? `${c.its.length} banned` : `${c.d}`, b: c.d > 0, sz: c.d > 0 ? "13px" : null });
@@ -416,7 +416,7 @@
       fr.append("line").attr("x1", L.extra.x).attr("x2", L.extra.x).attr("y1", 32).attr("y2", L.extra.h)
         .attr("stroke", "#6a3d9a").attr("stroke-width", 1.5).attr("stroke-dasharray", "4 3");
       fr.append("text").attr("x", L.extra.x + 4).attr("y", L.extra.h - 4).attr("fill", "#6a3d9a").style("font-size", "11px").style("font-weight", 700)
-        .text(`losses stop after ${L.extra.d} step${L.extra.d > 1 ? "s" : ""}`);
+        .text(`No lost items beyond ${L.extra.d} dependency step${L.extra.d > 1 ? "s" : ""}`);
     }
     let changed = false;
     svg.select("g.cells").selectAll("rect").each(function (d) {
