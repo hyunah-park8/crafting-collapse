@@ -54,6 +54,9 @@
     { id: "together", name: "Only<br>together", note: "Tag groups banned at once. <span style='color:#6a3d9a'><b>Purple</b></span> = items lost <b>only</b> when the whole group is banned, not by any single member.",
       rows: () => scen.filter(d => d.group).sort((a, b) => b.onlyTogether - a.onlyTogether || b.lost - a.lost),
       rest: () => "These are all tag groups with distinct members." },
+    { id: "all", name: "All<br>bans", note: "Every possible ban (1,333 items + 29 tag groups), ranked by loss, then by linked items. Browse it to discover candidates you did not know by name.",
+      rows: () => scen.slice().sort((a, b) => b.lost - a.lost || b.linked - a.linked || d3.ascending(a.label, b.label)),
+      rest: () => "Nothing is left out." },
   ];
 
   // ---------------- state ----------------
@@ -83,7 +86,7 @@
     let sum = 0;
     for (const b of ban) {
       const e = evaluate([b]);
-      for (let i = 0; i < N; i++) if (e.status[i] === "lost_direct" || e.status[i] === "lost_cascade") { union.add(i); }
+      for (let i = 0; i < N; i++) if ((e.status[i] === "lost_direct" || e.status[i] === "lost_cascade") && !ev.ban.has(i)) { union.add(i); } // members are "banned", not "lost", in the group
       sum += e.lost;
     }
     let only = 0;
@@ -159,7 +162,7 @@
     t.html(`${previewLabel ? `<span class="together">Preview: ${previewLabel} (thin bar = current ban, ${cur.lost} lost) — click to apply.</span> ` : ""}` +
       `<b>${fmt(ev.linked)}</b> items are linked to the ban → <b style="color:${COLOR.lost_direct}">${fmt(ev.lost)} lost</b>, ` +
       `<b style="color:${COLOR.saved_alt}">${saved} saved</b> by an alternative, <b>${fmt(ev.counts.shielded)}</b> untouched.` +
-      (ev.together ? ` <span class="together">${ev.together.only} lost only because these are banned together</span> (each alone: ${ev.together.union} items in total).` : ""));
+      (ev.together ? ` <span class="together">${ev.together.only} lost only because these are banned together</span> (only ${fmt(ev.lost - ev.together.only)} of the ${fmt(ev.lost)} are also lost when a single one is banned).` : ""));
   }
 
   // ---------------- ① ranking ----------------
@@ -169,7 +172,18 @@
 
   // Every candidate stays reachable by scrolling: no top-N cut-off (an overview must not depend on knowing names).
   // Rows and bars are built once per tab/search/width; applying a ban only moves the highlight.
-  let rankKey = "";
+  let rankKey = "", rankN = 0;
+  const rankPos = d3.select("#rankpos");
+  function updateRankPos() {
+    const el = document.getElementById("ranking"), rowsEl = el.querySelectorAll("div.rrow");
+    if (!rowsEl.length) { rankPos.text("No bans to show."); return; }
+    const top = el.scrollTop, bot = top + el.clientHeight, base = rowsEl[0].offsetTop;
+    let first = 0, last = 0;
+    rowsEl.forEach((r, i) => { const y = r.offsetTop - base; if (y + r.offsetHeight <= top + 2) first = i + 1; if (y < bot) last = i + 1; });
+    rankPos.html(`Showing <b>${fmt(Math.min(first + 1, rankN))}–${fmt(last)}</b> of <b>${fmt(rankN)}</b>` +
+      (last < rankN ? ` · scroll for ${fmt(rankN - last)} more ↓` : " · end of list"));
+  }
+  d3.select("#ranking").on("scroll", updateRankPos);
   function renderRanking() {
     tabs.classed("on", d => d.id === S.tab);
     const tab = TABS.find(t => t.id === S.tab);
@@ -238,6 +252,8 @@
     sel.select("span.tog").style("display", S.tab === "together" && !S.search ? null : "none")
       .text(d => d.onlyTogether > 0 ? `+${d.onlyTogether} lost only together · alone: ${d.unionSingles}` : "no extra loss when combined");
     if (newList) box.node().scrollTop = 0;
+    rankN = rows.length;
+    requestAnimationFrame(updateRankPos);
   }
   let previewTimer = null;
   function startPreview(d) {
