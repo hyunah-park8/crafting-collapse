@@ -43,13 +43,17 @@
   const maxLinked = d3.max(scen, d => d.linked);
   const TABS = [
     { id: "hurt", name: "Hurts<br>most", note: "Bans ranked by how many items become <b>impossible to craft</b>.",
-      rows: () => scen.filter(d => d.lost > 0).sort((a, b) => b.lost - a.lost || b.linked - a.linked) },
+      rows: () => scen.filter(d => d.lost > 0).sort((a, b) => b.lost - a.lost || b.linked - a.linked),
+      rest: n => `The other ${fmt(scen.length - n)} bans make nothing impossible to craft.` },
     { id: "scary", name: "Looks scary,<br>isn’t", note: "Many items depend on these, yet almost nothing is lost: <b>alternatives absorb the ban</b> (long bar right of the line, almost nothing left of it).",
-      rows: () => scen.filter(d => d.linked > 0).sort((a, b) => (b.linked - b.lost) - (a.linked - a.lost)) },
+      rows: () => scen.filter(d => d.linked > 0).sort((a, b) => (b.linked - b.lost) - (a.linked - a.lost)),
+      rest: n => `The other ${fmt(scen.length - n)} bans have no items depending on them.` },
     { id: "nobackup", name: "No<br>backup", note: "Every linked item is lost (bar lies entirely left of the line): <b>single points of failure</b>, no recipe or substitute helps.",
-      rows: () => scen.filter(d => d.lost >= 3 && d.lost === d.linked).sort((a, b) => b.lost - a.lost) },
+      rows: () => scen.filter(d => d.lost >= 3 && d.lost === d.linked).sort((a, b) => b.lost - a.lost),
+      rest: () => "Bans with fewer than 3 linked items are left out." },
     { id: "together", name: "Only<br>together", note: "Tag groups banned at once. <span style='color:#6a3d9a'><b>Purple</b></span> = items lost <b>only</b> when the whole group is banned, not by any single member.",
-      rows: () => scen.filter(d => d.group).sort((a, b) => b.onlyTogether - a.onlyTogether || b.lost - a.lost) },
+      rows: () => scen.filter(d => d.group).sort((a, b) => b.onlyTogether - a.onlyTogether || b.lost - a.lost),
+      rest: () => "These are all tag groups with distinct members." },
   ];
 
   // ---------------- state ----------------
@@ -163,34 +167,51 @@
     .on("click", (e, d) => { S.tab = d.id; renderRanking(); });
   d3.select("#search").on("input", e => { S.search = e.target.value.trim().toLowerCase(); renderRanking(); });
 
+  // Every candidate stays reachable by scrolling: no top-N cut-off (an overview must not depend on knowing names).
+  // Rows and bars are built once per tab/search/width; applying a ban only moves the highlight.
+  let rankKey = "";
   function renderRanking() {
     tabs.classed("on", d => d.id === S.tab);
     const tab = TABS.find(t => t.id === S.tab);
-    d3.select("#tabnote").html(tab.note);
+    const box = d3.select("#ranking");
+    const bw = Math.max(90, document.getElementById("ranking").clientWidth - 104 - 74 - 12);
+    const key = `${S.tab}|${S.search}|${bw}`;
+    const cur = S.banLabel.join("|");
+    if (key === rankKey) { box.selectAll("div.rrow").classed("on", d => d.label === cur); return; }
+    const newList = key.split("|").slice(0, 2).join("|") !== rankKey.split("|").slice(0, 2).join("|");
+    rankKey = key;
     let rows = tab.rows();
     if (S.search) rows = scen.filter(d => d.label.toLowerCase().includes(S.search.replace(/^#/, "#")) || d.label.toLowerCase().includes(S.search.replace(/_/g, " ")))
       .sort((a, b) => b.lost - a.lost);
-    rows = rows.slice(0, 150);
-    const cur = S.banLabel.join("|");
-    const box = d3.select("#ranking");
+    d3.select("#tabnote").html(S.search
+      ? `<b>${fmt(rows.length)}</b> bans match “${S.search}”, ranked by loss.`
+      : `${tab.note} <span class="cnt"><b>${fmt(rows.length)}</b> bans, all listed (scroll). ${tab.rest(rows.length)}</span>`);
+    const rank = new Map(rows.map((d, i) => [d.key, i + 1]));
     const sel = box.selectAll("div.rrow").data(rows, d => d.key).join(enter => {
       const r = enter.append("div").attr("class", "rrow");
-      r.append("span").attr("class", d => "nm" + (d.group ? " grp" : "")).text(d => d.label).attr("title", d => d.label);
+      r.append("span").attr("class", d => "nm" + (d.group ? " grp" : "")).text(d => d.label);
       r.append("svg").attr("class", "bar").attr("height", 14);
       r.append("span").attr("class", "num");
       r.filter(d => d.group).append("span").attr("class", "tog");
+      r.on("mouseenter", (e, d) => startPreview(d)).on("mouseleave", endPreview)
+        .on("click", (e, d) => {
+          endPreview();
+          if (e.shiftKey) setBan([...S.ban, ...d.members], [...S.banLabel.filter(l => l !== d.label), d.label]);
+          else setBan(d.members, [d.label]);
+        });
       return r;
     });
     sel.order();
     sel.classed("on", d => d.label === cur);
+    sel.select("span.nm").attr("title", d => `#${rank.get(d.key)} of ${rows.length} · ${d.label}`);
     // LineUp-style re-alignment of the stacked bars: losses grow LEFT from a shared baseline, survivors grow RIGHT,
     // so both "how much is lost" and "how much survives" are read as lengths from a common baseline.
-    const bw = Math.max(90, document.getElementById("ranking").clientWidth - 104 - 74 - 12);
     const maxLost = d3.max(scen, d => d.lost), maxSurv = d3.max(scen, d => d.linked - d.lost);
     const x = d3.scaleLinear().domain([0, maxLost + maxSurv]).range([0, bw]);
     const base = x(maxLost);
     d3.select(".rankhead .rh2 span:first-child").style("width", (base + 2) + "px");
-    sel.select("svg.bar").attr("width", bw + 4).each(function (d) {
+    sel.select("svg.bar").filter(function () { return this.__bw !== bw; }).attr("width", bw + 4).each(function (d) {
+      this.__bw = bw;
       const g = d3.select(this); g.selectAll("*").remove();
       const seg = (k, x0, v) => {
         if (!v) return;
@@ -216,12 +237,7 @@
     // second line only where it answers the tab's question (less text elsewhere)
     sel.select("span.tog").style("display", S.tab === "together" && !S.search ? null : "none")
       .text(d => d.onlyTogether > 0 ? `+${d.onlyTogether} lost only together · alone: ${d.unionSingles}` : "no extra loss when combined");
-    sel.on("mouseenter", (e, d) => startPreview(d)).on("mouseleave", endPreview)
-      .on("click", (e, d) => {
-        endPreview();
-        if (e.shiftKey) setBan([...S.ban, ...d.members], [...S.banLabel.filter(l => l !== d.label), d.label]);
-        else setBan(d.members, [d.label]);
-      });
+    if (newList) box.node().scrollTop = 0;
   }
   let previewTimer = null;
   function startPreview(d) {
